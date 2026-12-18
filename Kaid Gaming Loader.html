@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kaid Gaming Loader</title>
+<style>
+  :root{
+    --bg:#050517;
+    --bg-2:#0c0c1e;
+    --panel:#14183b;
+    --border:#2a3a6b;
+    --accent:#2a4eff;
+    --accent-2:#3a6eff;
+    --text:#d8e4f8;
+    --muted:#7a9ccc;
+    --ok:#3dffce;
+    --bad:#ff5f7e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%, #14183b 0%, var(--bg-2) 45%, var(--bg) 100%);
+    color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+  }
+  .wrap{width:min(560px,92vw);text-align:center}
+  .logo{
+    width:92px;height:92px;object-fit:contain;
+    filter:drop-shadow(0 0 22px rgba(42,78,255,.65));
+    animation:float 4s ease-in-out infinite;
+  }
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  h1{
+    margin:18px 0 6px;font-size:clamp(22px,3.4vw,30px);letter-spacing:.5px;
+    background:linear-gradient(90deg,#fff,var(--accent-2),#fff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{color:var(--muted);font-size:13.5px;margin-bottom:26px}
+  .bar{
+    position:relative;height:8px;border-radius:99px;background:#11163110;
+    background-color:#101430;border:1px solid var(--border);overflow:hidden;
+  }
+  .bar > i{
+    display:block;height:100%;width:0%;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2),var(--ok));
+    box-shadow:0 0 14px rgba(58,110,255,.8);
+    transition:width .25s ease;
+  }
+  .bar.indeterminate > i{
+    width:35% !important;animation:slide 1.15s ease-in-out infinite;
+  }
+  @keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+  .status{margin-top:14px;font-size:13px;color:var(--muted);min-height:19px}
+  .status.err{color:var(--bad)}
+  .log{
+    margin-top:22px;text-align:left;font-family:ui-monospace,Consolas,"Courier New",monospace;
+    font-size:11.5px;line-height:1.65;color:#5f7dab;
+    background:#080b1c99;border:1px solid #1b2547;border-radius:12px;
+    padding:12px 14px;max-height:150px;overflow:auto;
+    display:none;
+  }
+  .log.show{display:block}
+  .log b{color:var(--ok);font-weight:600}
+  .log s{color:var(--bad);text-decoration:none}
+  .actions{margin-top:22px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  button,.btn{
+    font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;
+    padding:10px 18px;border-radius:10px;border:1px solid var(--border);
+    background:linear-gradient(180deg,var(--panel),#0e1230);color:var(--text);
+    transition:.18s;display:inline-flex;align-items:center;gap:8px;
+  }
+  button:hover,.btn:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 6px 18px #0006}
+  button.primary{background:linear-gradient(180deg,var(--accent-2),var(--accent));border-color:#4a74ff;color:#fff}
+  .hint{margin-top:26px;font-size:11.5px;color:#4b6489}
+  .hint code{color:#7f9dd0}
+  .hide{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <img class="logo" id="logo" alt="Kaid Gaming" src="https://raw.githubusercontent.com/Kaidemon7/Kaid-Gaming-HTML/main/Logo.png">
+  <h1>Kaid Gaming</h1>
+  <div class="sub">Pulling the latest build from GitHub…</div>
+
+  <div class="bar indeterminate" id="bar"><i></i></div>
+  <div class="status" id="status">Contacting GitHub…</div>
+
+  <div class="log" id="log"></div>
+
+  <div class="actions hide" id="actions">
+    <button class="primary" id="retry">Try again</button>
+    <button id="pick">Load local file…</button>
+    <a class="btn" href="https://github.com/Kaidemon7/Kaid-Gaming-HTML" target="_blank" rel="noopener">Open repo</a>
+  </div>
+
+  <div class="hint" id="hint">
+    Source: <code>Kaidemon7/Kaid-Gaming-HTML</code> · cached copy is not used, every launch fetches fresh code
+  </div>
+  <input type="file" id="file" accept=".html,text/html" class="hide">
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var REPO   = "Kaidemon7/Kaid-Gaming-HTML";
+  var BRANCH = "main";
+  var FILE   = "Kaid%20Gaming-BlueVersion.html";
+  var RAW    = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/" + FILE;
+  var TIMEOUT_MS = 45000;
+
+  var SOURCES = [
+    { name: "GitHub raw",        url: RAW },
+    { name: "jsDelivr CDN",      url: "https://cdn.jsdelivr.net/gh/" + REPO + "@" + BRANCH + "/" + FILE },
+    { name: "GitHub redirect",   url: "https://github.com/" + REPO + "/raw/" + BRANCH + "/" + FILE },
+    { name: "AllOrigins proxy",  url: "https://api.allorigins.win/raw?url=" + encodeURIComponent(RAW) }
+  ];
+
+  var bar     = document.getElementById("bar");
+  var fill    = bar.firstElementChild;
+  var status  = document.getElementById("status");
+  var logBox  = document.getElementById("log");
+  var actions = document.getElementById("actions");
+  var wrap    = document.getElementById("wrap");
+  var hint    = document.getElementById("hint");
+
+  function log(msg, kind) {
+    logBox.classList.add("show");
+    var line = document.createElement("div");
+    var text = String(msg);
+    if (kind === "ok")   text = "<b>" + esc(text) + "</b>";
+    else if (kind === "bad") text = "<s>" + esc(text) + "</s>";
+    else text = esc(text);
+    line.innerHTML = text;
+    logBox.appendChild(line);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+  function esc(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function setStatus(msg, isErr) {
+    status.textContent = msg;
+    status.classList.toggle("err", !!isErr);
+  }
+  function setProgress(pct) {
+    if (pct === null) {
+      bar.classList.add("indeterminate");
+      return;
+    }
+    bar.classList.remove("indeterminate");
+    fill.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + "%";
+  }
+  function mb(n) { return (n / 1048576).toFixed(2) + " MB"; }
+  function fail(msg) {
+    setProgress(null);
+    setStatus(msg, true);
+    bar.classList.remove("indeterminate");
+    bar.style.opacity = ".45";
+    actions.classList.remove("hide");
+    hint.innerHTML = "All automatic sources failed. You can load a local copy of <code>Kaid Gaming-BlueVersion.html</code> instead.";
+  }
+
+  // Fetch with streaming progress + timeout.
+  function fetchText(url) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS);
+
+    return fetch(url, { signal: ctrl.signal, cache: "no-store", redirect: "follow", mode: "cors" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        var total = Number(res.headers.get("content-length") || 0);
+        if (!res.body || !res.body.getReader) return res.text();
+
+        var reader = res.body.getReader();
+        var chunks = [];
+        var received = 0;
+
+        return (function pump() {
+          return reader.read().then(function (r) {
+            if (r.done) {
+              clearTimeout(timer);
+              var all = new Uint8Array(received);
+              var pos = 0;
+              chunks.forEach(function (c) { all.set(c, pos); pos += c.length; });
+              return new TextDecoder("utf-8").decode(all);
+            }
+            chunks.push(r.value);
+            received += r.value.length;
+            if (total) setProgress((received / total) * 100);
+            setStatus("Downloading game code… " + mb(received));
+            return pump();
+          });
+        })();
+      })
+      .then(function (text) {
+        clearTimeout(timer);
+        return text;
+      })
+      .catch(function (err) {
+        clearTimeout(timer);
+        throw err;
+      });
+  }
+
+  function looksLikeGame(text) {
+    if (!text || text.length < 5000) return false;
+    var head = text.slice(0, 4000).toLowerCase();
+    return head.indexOf("<html") !== -1 || head.indexOf("<!doctype") !== -1;
+  }
+
+  // Boot the fetched code in this very document.
+  function boot(code) {
+    setStatus("Starting…");
+    setProgress(100);
+
+    // Assets in the build are absolute GitHub URLs, but a <base> keeps any
+    // relative path resolving against the repo instead of this folder.
+    if (!/<base\s/i.test(code)) {
+      var baseTag = '<base href="https://raw.githubusercontent.com/' + REPO + "/" + BRANCH + '/">';
+      if (/<head[^>]*>/i.test(code)) {
+        code = code.replace(/<head[^>]*>/i, function (m) { return m + baseTag; });
+      } else if (/<html[^>]*>/i.test(code)) {
+        code = code.replace(/<html[^>]*>/i, function (m) { return m + "<head>" + baseTag + "</head>"; });
+      } else {
+        code = baseTag + code;
+      }
+    }
+
+    try {
+      document.open();
+      document.write(code);
+      document.close();
+      return true;
+    } catch (e) {
+      // Fallback: run it in an iframe with srcdoc.
+      try {
+        document.body.innerHTML = "";
+        var frame = document.createElement("iframe");
+        frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;background:#050517";
+        frame.setAttribute("allow", "autoplay; fullscreen; clipboard-write");
+        frame.srcdoc = code;
+        document.body.appendChild(frame);
+        return true;
+      } catch (e2) {
+        fail("Could not start the page: " + (e2 && e2.message ? e2.message : e2));
+        return false;
+      }
+    }
+  }
+
+  var override = null;
+  try {
+    override = new URLSearchParams(location.search).get("src");
+  } catch (e) {}
+
+  function run() {
+    actions.classList.add("hide");
+    bar.style.opacity = "1";
+    setProgress(null);
+    logBox.innerHTML = "";
+    logBox.classList.remove("show");
+
+    var list = override ? [{ name: "custom ?src", url: override }].concat(SOURCES) : SOURCES;
+
+    var i = 0;
+    function next() {
+      if (i >= list.length) {
+        log("All " + list.length + " sources failed.", "bad");
+        fail("Couldn't reach any source. Check your internet connection, then retry.");
+        return;
+      }
+      var src = list[i++];
+      setStatus("Contacting " + src.name + "…");
+      log("→ " + src.name);
+      fetchText(src.url).then(function (text) {
+        if (!looksLikeGame(text)) throw new Error("unexpected response (" + text.length + " bytes)");
+        log(src.name + " OK — " + mb(text.length), "ok");
+        boot(text);
+      }).catch(function (err) {
+        log(src.name + " failed — " + (err && err.name === "AbortError" ? "timed out" : (err && err.message) || err), "bad");
+        next();
+      });
+    }
+    next();
+  }
+
+  document.getElementById("retry").addEventListener("click", run);
+
+  var fileInput = document.getElementById("file");
+  document.getElementById("pick").addEventListener("click", function () { fileInput.click(); });
+  fileInput.addEventListener("change", function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    setStatus("Reading " + f.name + "…");
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result || "");
+      if (!looksLikeGame(text)) { setStatus("That doesn't look like the game HTML file.", true); return; }
+      log("local file OK — " + mb(text.length), "ok");
+      boot(text);
+    };
+    reader.onerror = function () { setStatus("Could not read that file.", true); };
+    reader.readAsText(f, "utf-8");
+  });
+
+  document.getElementById("logo").addEventListener("error", function () { this.style.visibility = "hidden"; });
+
+  run();
+})();
+</script>
+</body>
+</html>
